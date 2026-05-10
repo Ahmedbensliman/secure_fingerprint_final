@@ -1,5 +1,8 @@
 opencv-python
 numpy
 scikit-learn
+scipy
+scikit-image
+PyQt6
 customtkinter
 cryptography

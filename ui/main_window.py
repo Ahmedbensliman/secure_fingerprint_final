@@ -6,6 +6,7 @@ Professional redesign with multi-finger enrollment.
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 from PyQt6.QtCore import (
     QEasingCurve,
@@ -31,6 +32,7 @@ from PyQt6.QtGui import (
 from PyQt6.QtWidgets import (
     QApplication,
     QButtonGroup,
+    QComboBox,
     QFileDialog,
     QFrame,
     QGraphicsDropShadowEffect,
@@ -82,6 +84,15 @@ FINGER_OPTIONS = [
     ("RIGHT", "index", "R. Index"),
     ("RIGHT", "thumb", "R. Thumb"),
 ]
+
+_SOCOFING_ROOT = Path(__file__).resolve().parent.parent / "dataset" / "SOCOFing"
+_DATASET_ROOTS = {
+    "Real": _SOCOFING_ROOT / "Real",
+    "Altered Easy": _SOCOFING_ROOT / "Altered" / "Altered-Easy",
+    "Altered Medium": _SOCOFING_ROOT / "Altered" / "Altered-Medium",
+    "Altered Hard": _SOCOFING_ROOT / "Altered" / "Altered-Hard",
+}
+_DEFAULT_DATASET_MODE = "Real"
 
 
 def _shadow(
@@ -428,6 +439,167 @@ class _Sidebar(QWidget):
         lay.addWidget(_lbl("v1.0 — SecurePrint", 10, _TEXT3))
 
 
+def _dataset_filter_for_key(key: str) -> str:
+    hand, finger = key.split("_")
+    label = f"*_{hand.title()}_{finger}_finger*.BMP"
+    return f"Fingerprint images ({label});;BMP images (*.BMP *.bmp);;All files (*)"
+
+
+class OverviewPage(QWidget):
+    """Read-only landing page that explains the project before authentication."""
+
+    go_login = pyqtSignal()
+    go_register = pyqtSignal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._build_ui()
+
+    def _stat_card(self, title: str, value: str, subtitle: str) -> QFrame:
+        card = QFrame()
+        card.setStyleSheet(f"""
+            QFrame {{
+                background: {_SURFACE};
+                border: 1px solid {_BORDER};
+                border-radius: 14px;
+            }}
+        """)
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(18, 18, 18, 18)
+        lay.setSpacing(6)
+        lay.addWidget(_lbl(title, 10, _TEXT3, spacing="2"))
+        lay.addWidget(_lbl(value, 24, _ACCENT, bold=True))
+        lay.addWidget(_lbl(subtitle, 11, _TEXT2))
+        return card
+
+    def _feature_card(self, icon: str, title: str, text: str) -> QFrame:
+        card = QFrame()
+        card.setStyleSheet(f"""
+            QFrame {{
+                background: {_SURFACE2};
+                border: 1px solid {_BORDER};
+                border-radius: 14px;
+            }}
+        """)
+        lay = QVBoxLayout(card)
+        lay.setContentsMargins(18, 18, 18, 18)
+        lay.setSpacing(8)
+        lay.addWidget(_lbl(icon, 22, _ACCENT))
+        lay.addWidget(_lbl(title, 14, _TEXT, bold=True))
+        lay.addWidget(_lbl(text, 11, _TEXT2))
+        return card
+
+    def _build_ui(self) -> None:
+        root = QHBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+
+        root.addWidget(_Sidebar())
+
+        right = QWidget()
+        right.setStyleSheet(f"background: {_BG};")
+        rlay = QVBoxLayout(right)
+        rlay.setContentsMargins(56, 32, 56, 32)
+        rlay.setSpacing(18)
+
+        hero = QFrame()
+        hero.setStyleSheet(f"""
+            QFrame {{
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                    stop:0 {_SURFACE}, stop:1 {_BG2});
+                border: 1px solid {_BORDER};
+                border-radius: 22px;
+            }}
+        """)
+        hero.setGraphicsEffect(_shadow(45, _ACCENT, 22))
+        hbox = QVBoxLayout(hero)
+        hbox.setContentsMargins(32, 32, 32, 32)
+        hbox.setSpacing(14)
+
+        badge = _lbl("PROJECT SHOWCASE", 10, _ACCENT2, bold=True, spacing="2")
+        hbox.addWidget(badge)
+        hbox.addWidget(_lbl("SecurePrint", 30, _TEXT, bold=True))
+        hbox.addWidget(
+            _lbl(
+                "A biometric enrollment and authentication demo that turns fingerprint images into encrypted, non-invertible templates.",
+                13,
+                _TEXT2,
+            )
+        )
+
+        mini = QHBoxLayout()
+        mini.setSpacing(8)
+        for text in ["Encrypted templates", "PyQt6 interface", "SOCOFing Real dataset"]:
+            tag = QLabel(text)
+            tag.setStyleSheet(f"""
+                QLabel {{
+                    color: {_TEXT};
+                    background: {_SURFACE2};
+                    border: 1px solid {_BORDER};
+                    border-radius: 999px;
+                    padding: 6px 12px;
+                    font-size: 11px;
+                }}
+            """)
+            mini.addWidget(tag)
+        mini.addStretch()
+        hbox.addLayout(mini)
+
+        button_row = QHBoxLayout()
+        login_btn = _primary_btn("SIGN IN")
+        register_btn = _ghost_btn("CREATE ACCOUNT")
+        login_btn.clicked.connect(self.go_login)
+        register_btn.clicked.connect(self.go_register)
+        button_row.addWidget(login_btn)
+        button_row.addWidget(register_btn)
+        hbox.addLayout(button_row)
+
+        source = _lbl(
+            f"Dataset source ({_DEFAULT_DATASET_MODE}): {_DATASET_ROOTS[_DEFAULT_DATASET_MODE]}",
+            10,
+            _TEXT3,
+        )
+        source.setWordWrap(True)
+        hbox.addWidget(source)
+
+        stats = QHBoxLayout()
+        stats.setSpacing(12)
+        stats.addWidget(self._stat_card("PIPELINE", "4 stages", "Preprocess, minutiae, template, store"))
+        stats.addWidget(self._stat_card("STORAGE", "SQLite", "Encrypted templates only"))
+        stats.addWidget(self._stat_card("AUTH", "1-to-1 / 1-to-N", "Verify a user or search the full DB"))
+        hbox.addLayout(stats)
+
+        rlay.addWidget(hero)
+
+        features = QHBoxLayout()
+        features.setSpacing(12)
+        features.addWidget(
+            self._feature_card(
+                "◈",
+                "Encrypted at rest",
+                "Templates are stored through Fernet encryption before hitting SQLite.",
+            )
+        )
+        features.addWidget(
+            self._feature_card(
+                "◇",
+                "Minutiae driven",
+                "Uses ridge endings and bifurcations extracted from skeletonized images.",
+            )
+        )
+        features.addWidget(
+            self._feature_card(
+                "⬡",
+                "Teacher friendly",
+                "A clean launch page makes the demo easier to explain step by step.",
+            )
+        )
+        rlay.addLayout(features)
+
+        rlay.addStretch()
+        root.addWidget(right)
+
+
 # ── Login page ────────────────────────────────────────────────────────────────
 
 
@@ -587,6 +759,7 @@ class RegisterPage(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
+        self._dataset_mode = _DEFAULT_DATASET_MODE
         self._workers: dict[str, _PipelineWorker] = {}
         self._images: dict[str, str] = {}  # key → path
         self._templates: dict[str, object] = {}  # key → template
@@ -602,20 +775,8 @@ class RegisterPage(QWidget):
         right = QWidget()
         right.setStyleSheet(f"background: {_BG};")
         rlay = QVBoxLayout(right)
-        rlay.setContentsMargins(64, 32, 64, 32)
+        rlay.setContentsMargins(36, 16, 36, 16)
         rlay.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        # Scroll area for the card
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setStyleSheet("QScrollArea { border: none; background: transparent; }")
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-
-        container = QWidget()
-        container.setStyleSheet("background: transparent;")
-        clay = QVBoxLayout(container)
-        clay.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        clay.setContentsMargins(0, 0, 0, 0)
 
         card = QFrame()
         card.setFixedWidth(500)
@@ -628,22 +789,53 @@ class RegisterPage(QWidget):
         """)
         card.setGraphicsEffect(_shadow(40, _ACCENT, 25))
         clay2 = QVBoxLayout(card)
-        clay2.setContentsMargins(40, 40, 40, 40)
-        clay2.setSpacing(20)
+        clay2.setContentsMargins(22, 22, 22, 22)
+        clay2.setSpacing(10)
 
         # Header
         header = QHBoxLayout()
-        header.addWidget(_lbl("Create Account", 22, _TEXT, bold=True))
+        header.addWidget(_lbl("Create Account", 20, _TEXT, bold=True))
         header.addStretch()
         clay2.addLayout(header)
         clay2.addWidget(
             _lbl(
-                "Enter your User ID and enroll at least one finger.\n"
-                "Enroll multiple fingers for easier access.",
-                12,
+                "Enter your User ID and enroll at least one finger.",
+                10,
                 _TEXT2,
             )
         )
+
+        dataset_row = QHBoxLayout()
+        dataset_row.addWidget(_lbl("DATASET", 10, _TEXT3, spacing="2"))
+        dataset_row.addStretch()
+        self._dataset_combo = QComboBox()
+        self._dataset_combo.addItems(list(_DATASET_ROOTS.keys()))
+        self._dataset_combo.setCurrentText(self._dataset_mode)
+        self._dataset_combo.currentTextChanged.connect(self._set_dataset_mode)
+        self._dataset_combo.setStyleSheet(f"""
+            QComboBox {{
+                background: {_SURFACE2};
+                color: {_TEXT};
+                border: 1px solid {_BORDER2};
+                border-radius: 6px;
+                padding: 4px 8px;
+                min-width: 145px;
+            }}
+            QComboBox::drop-down {{
+                border: none;
+            }}
+            QComboBox QAbstractItemView {{
+                background: {_SURFACE};
+                color: {_TEXT};
+                selection-background-color: {_ACCENT_DIM};
+            }}
+        """)
+        dataset_row.addWidget(self._dataset_combo)
+        clay2.addLayout(dataset_row)
+
+        self._dataset_path_lbl = _lbl("SOCOFing mode selected", 9, _TEXT3)
+        self._dataset_path_lbl.setWordWrap(False)
+        clay2.addWidget(self._dataset_path_lbl)
         clay2.addWidget(_divider())
 
         # User ID
@@ -656,17 +848,26 @@ class RegisterPage(QWidget):
             _lbl("FINGERPRINTS  —  enroll at least one", 10, _TEXT3, spacing="2")
         )
         grid = QGridLayout()
-        grid.setSpacing(12)
+        grid.setSpacing(8)
 
         self._panels: dict[str, _FingerPanel] = {}
         for i, (hand, finger, label) in enumerate(FINGER_OPTIONS):
             key = f"{hand}_{finger}"
             panel = _FingerPanel(label, key)
             panel.image_selected.connect(self._on_image_selected)
+            panel.browse_requested.connect(self._open_dataset_picker)
             self._panels[key] = panel
-            grid.addWidget(panel, i // 2, i % 2)
+            grid.addWidget(panel, 0, i)
 
         clay2.addLayout(grid)
+
+        clay2.addWidget(
+            _lbl(
+                "Click a finger card to browse the selected dataset mode.",
+                10,
+                _TEXT3,
+            )
+        )
 
         # Status
         self._status = _lbl("", 12, _TEXT2)
@@ -700,10 +901,33 @@ class RegisterPage(QWidget):
         foot.addWidget(lnk)
         clay2.addLayout(foot)
 
-        clay.addWidget(card, alignment=Qt.AlignmentFlag.AlignCenter)
-        scroll.setWidget(container)
-        rlay.addWidget(scroll)
+        rlay.addStretch()
+        rlay.addWidget(card, alignment=Qt.AlignmentFlag.AlignCenter)
+        rlay.addStretch()
         root.addWidget(right)
+
+    def _set_dataset_mode(self, mode: str) -> None:
+        self._dataset_mode = mode
+        self._dataset_path_lbl.setText(f"SOCOFing mode: {self._dataset_mode}")
+
+    def _open_dataset_picker(self, key: str) -> None:
+        dataset_root = _DATASET_ROOTS[self._dataset_mode]
+        if not dataset_root.exists():
+            QMessageBox.warning(
+                self,
+                "Dataset not found",
+                f"Could not find the dataset folder for '{self._dataset_mode}':\n{dataset_root}",
+            )
+            return
+
+        path, _ = QFileDialog.getOpenFileName(
+            self,
+            f"Select {key.replace('_', ' ').title()} image",
+            str(dataset_root),
+            _dataset_filter_for_key(key),
+        )
+        if path:
+            self._on_image_selected(key, path)
 
     def _on_image_selected(self, key: str, path: str) -> None:
         self._images[key] = path
@@ -738,6 +962,13 @@ class RegisterPage(QWidget):
 
         # Use the first available template to enroll
         key, template = next(iter(self._templates.items()))
+        duplicate = _matcher.identify(template)
+        if duplicate.granted:
+            self._set_status(
+                f"This fingerprint already matches '{duplicate.user_id}'.",
+                error=True,
+            )
+            return
         try:
             _matcher.enroll(user_id, template)
             self._set_status(f"✓ Account created for '{user_id}'.", error=False)
@@ -772,23 +1003,24 @@ class _FingerPanel(QFrame):
     """Single finger enrollment card inside the register grid."""
 
     image_selected = pyqtSignal(str, str)  # key, path
+    browse_requested = pyqtSignal(str)
 
     def __init__(self, label: str, key: str) -> None:
         super().__init__()
         self._key = key
         self._state = "idle"
-        self.setFixedHeight(150)
+        self.setFixedSize(106, 96)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self._build_ui(label)
         self.set_state("idle")
 
     def _build_ui(self, label: str) -> None:
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 14, 14, 14)
-        lay.setSpacing(6)
+        lay.setContentsMargins(8, 8, 8, 8)
+        lay.setSpacing(2)
 
         top = QHBoxLayout()
-        self._lbl_name = _lbl(label, 12, _TEXT, bold=True)
+        self._lbl_name = _lbl(label, 10, _TEXT, bold=True)
         top.addWidget(self._lbl_name)
         top.addStretch()
         self._badge = QLabel()
@@ -797,11 +1029,11 @@ class _FingerPanel(QFrame):
         top.addWidget(self._badge)
         lay.addLayout(top)
 
-        self._icon = _lbl("☉", 28, _TEXT3)
+        self._icon = _lbl("☉", 18, _TEXT3)
         self._icon.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(self._icon)
 
-        self._hint = _lbl("Click to select", 10, _TEXT3)
+        self._hint = _lbl("Browse", 8, _TEXT3)
         self._hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         lay.addWidget(self._hint)
 
@@ -812,7 +1044,7 @@ class _FingerPanel(QFrame):
                 f"background:{_SURFACE2}; border:1px dashed {_BORDER}; border-radius:10px;",
                 _TEXT3,
                 "☉",
-                "Click to select",
+                "Click to browse dataset",
             ),
             "processing": (
                 f"background:{_SURFACE2}; border:1px solid {_ACCENT_DIM}; border-radius:10px;",
@@ -851,14 +1083,7 @@ class _FingerPanel(QFrame):
     def mousePressEvent(self, _) -> None:
         if self._state == "processing":
             return
-        path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Select Fingerprint Image",
-            "",
-            "Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff)",
-        )
-        if path:
-            self.image_selected.emit(self._key, path)
+        self.browse_requested.emit(self._key)
 
 
 # ── Main window ───────────────────────────────────────────────────────────────
@@ -874,14 +1099,20 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(f"background:{_BG};")
 
         self._stack = QStackedWidget()
+        self._overview = OverviewPage()
         self._login = LoginPage()
         self._register = RegisterPage()
 
+        self._stack.addWidget(self._overview)
         self._stack.addWidget(self._login)
         self._stack.addWidget(self._register)
 
-        self._login.go_register.connect(lambda: self._stack.setCurrentIndex(1))
-        self._register.go_login.connect(lambda: self._stack.setCurrentIndex(0))
+        self._overview.go_login.connect(lambda: self._stack.setCurrentIndex(1))
+        self._overview.go_register.connect(lambda: self._stack.setCurrentIndex(2))
+        self._login.go_register.connect(lambda: self._stack.setCurrentIndex(2))
+        self._register.go_login.connect(lambda: self._stack.setCurrentIndex(1))
+
+        self._stack.setCurrentIndex(0)
 
         self.setCentralWidget(self._stack)
 

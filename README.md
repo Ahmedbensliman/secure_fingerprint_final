@@ -1,87 +1,51 @@
-# 🔐 SecurePrint — Biometric Authentication with Encrypted Template Protection
+# SecurePrint
 
-<div align="center">
+SecurePrint is a fingerprint authentication demo with a polished PyQt6 interface. It takes a fingerprint image, preprocesses it, extracts minutiae, generates a compact template, encrypts that template, and stores it in SQLite. The app is split into a clean landing page plus the existing enrollment and sign-in flow.
 
-![Python](https://img.shields.io/badge/Python-3.9+-3776AB?style=for-the-badge&logo=python&logoColor=white)
-![OpenCV](https://img.shields.io/badge/OpenCV-4.x-5C3EE8?style=for-the-badge&logo=opencv&logoColor=white)
-![Cryptography](https://img.shields.io/badge/AES--256-Fernet-FF6B6B?style=for-the-badge)
-![SQLite](https://img.shields.io/badge/SQLite-3-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
-![GDPR](https://img.shields.io/badge/GDPR-Compliant-00875A?style=for-the-badge)
-![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)
+The important point: raw fingerprint images are not stored in the database. The code keeps the matching pipeline simple and the data flow easy to explain in a live demo.
 
-**A secure fingerprint identification system that protects biometric templates using AES-256 encryption combined with the Fuzzy Vault scheme — ensuring that even if the database is compromised, the original fingerprint data cannot be reconstructed or reversed.**
+## What It Does
 
-[Features](#features) · [Architecture](#architecture) · [Installation](#installation) · [Usage](#usage) · [Security](#security--gdpr-compliance) · [Roadmap](#roadmap)
-
-</div>
-
----
-
-## Overview
-
-SecurePrint implements a full biometric authentication pipeline following **Privacy by Design** principles (GDPR / ISO 27001). The system never stores raw fingerprint images — only non-invertible mathematical templates, encrypted at rest with AES-256.
-
-The project is inspired by foundational research:
-- **Juels & Sudan (2002)** — *A Fuzzy Vault Scheme* — binding a cryptographic key to noisy biometric data
-- **Maurya et al. (2025)** — Combining minutiae transformation with ECC for revocable, non-invertible templates (EER of 0.0% on FVC2002 DB1)
+- Loads a fingerprint image from disk
+- Preprocesses it with OpenCV and scikit-image
+- Extracts ridge endings and bifurcations
+- Builds a template from the minutiae pattern
+- Encrypts the template with Fernet
+- Stores and retrieves records from SQLite
+- Lets you enroll a user and authenticate them later
 
 ---
 
-## Features
+## Core Files
 
-| Module | Description |
+| File | Role |
 |---|---|
-| `preprocessor.py` | Image normalization, binarization, skeletonization |
-| `minutiae.py` | Ridge ending & bifurcation detection via Crossing Number algorithm |
-| `template.py` | Non-invertible feature vector generation (GDPR-compliant) |
-| `encryption.py` | AES-256 / Fernet symmetric encryption of templates |
-| `matcher.py` | Euclidean distance matching with configurable threshold |
-| `ui/main_window.py` | Tkinter interface for enrollment and verification |
+| [preprocessor.py](preprocessor.py) | Normalization, CLAHE, thresholding, skeletonization |
+| [minutiae.py](minutiae.py) | Crossing-number minutiae extraction and filtering |
+| [template_generator.py](template_generator.py) | Template creation and comparison |
+| [encryption.py](encryption.py) | Fernet encryption and decryption helpers |
+| [storage_manager.py](storage_manager.py) | SQLite CRUD for encrypted templates |
+| [matcher.py](matcher.py) | Enrollment, verify, and identify logic |
+| [ui/main_window.py](ui/main_window.py) | PyQt6 app with landing, login, and register screens |
 
 ---
 
-## Architecture
+## Flow
 
 ```
-Input Image
-    │
-    ▼
-┌─────────────────────┐
-│  1. Preprocessing   │  ← Normalization, binarization, thinning (OpenCV)
-└────────┬────────────┘
-         │
-         ▼
-┌─────────────────────┐
-│  2. Minutiae        │  ← Ridge endings + bifurcations (CrossNumber)
-│     Extraction      │
-└────────┬────────────┘
-         │
-         ▼
-┌─────────────────────┐
-│  3. Template        │  ← Non-invertible feature vector (distances, angles)
-│     Generation      │
-└────────┬────────────┘
-         │
-    ┌────┴─────┐
-    │          │
-    ▼          ▼
-┌────────┐  ┌──────────────────┐
-│ Fuzzy  │  │  AES-256         │
-│ Vault  │  │  Encryption      │  ← Template encrypted before storage
-│(opt.)  │  │  (Fernet)        │
-└────────┘  └────────┬─────────┘
-                     │
-                     ▼
-            ┌─────────────────┐
-            │  SQLite DB      │  ← Stores: id_user, encrypted_template, IV, salt
-            │  (encrypted     │
-            │   BLOB only)    │
-            └────────┬────────┘
-                     │
-                     ▼
-            ┌─────────────────┐
-            │  Authenticator  │  ← Decrypt → Extract → Compare → Accept/Reject
-            └─────────────────┘
+Fingerprint image
+    ↓
+Preprocessing
+    ↓
+Minutiae extraction
+    ↓
+Template generation
+    ↓
+Encryption
+    ↓
+SQLite storage
+    ↓
+Authentication / identification
 ```
 
 ---
@@ -89,24 +53,22 @@ Input Image
 ## Project Structure
 
 ```
-secure_fingerprint/
-├── data/
-│   └── sample/                # Sample images from FVC2002 / SOCOFing
-├── database/                  # SQLite file (gitignored)
-├── modules/
-│   ├── preprocessor.py        # Phase 2 — image preprocessing
-│   ├── minutiae.py            # Phase 3 — feature extraction
-│   ├── template.py            # Phase 4 — template generation
-│   ├── encryption.py          # Phase 5 — AES-256 encryption (CORE)
-│   └── matcher.py             # Phase 6 — authentication matching
+secure_fingerprint_final/
+├── dataset/                  # SOCOFing sample data
+├── secure_fingerprint/
+│   ├── database/             # SQLite database
+│   ├── outputs/              # Generated skeletons and artifacts
+│   └── .keys/                # Fernet key material
 ├── ui/
-│   └── main_window.py         # Phase 7 — Tkinter enrollment/verification UI
-├── notebooks/
-│   └── demo.ipynb             # Visual pipeline walkthrough
-├── main.py                    # Entry point
+│   └── main_window.py        # PyQt6 UI
+├── main.py                   # Entry point
+├── preprocessor.py           # Image preprocessing
+├── minutiae.py               # Minutiae extraction
+├── template_generator.py     # Template creation
+├── encryption.py             # Encryption helpers
+├── storage_manager.py        # SQLite storage layer
+├── matcher.py                # Match / verify / enroll logic
 ├── requirements.txt
-├── .gitignore
-├── SECURITY.md
 └── README.md
 ```
 
@@ -143,56 +105,62 @@ No physical fingerprint scanner needed. Use one of these public datasets:
 | **SOCOFing** | [Kaggle](https://www.kaggle.com/datasets/ruizgara/socofing) | 600 subjects, variations included |
 | **FVC2002** | [biometrics.csr.unibo.it](http://biometrics.csr.unibo.it/fvc2002/) | Benchmark reference dataset |
 
-Place images in `data/sample/` before running.
+Place your fingerprint images anywhere on disk and load them from the app.
+
+SOCOFing labels in this project:
+
+- `Real`: original fingerprint captures (clean baseline samples).
+- `Altered-Easy` / `Altered-Medium` / `Altered-Hard`: intentionally modified versions of real prints.
+    Common suffixes are `Obl`, `CR`, and `Zcut` and represent different alteration styles.
+
+In the app, you can now switch dataset mode directly in the Create Account screen, and finger cards will open the matching folder automatically.
 
 ---
 
 ## Usage
 
-### Launch the GUI
+### Launch the app
 
 ```bash
 python main.py
 ```
 
-### Enroll a fingerprint
+### Basic usage
 
 ```python
-from modules.preprocessor import preprocess
-from modules.minutiae import extract_minutiae
-from modules.template import generate_template
-from modules.encryption import encrypt_template
+from preprocessor import run
+from minutiae import extract_minutiae, filter_minutiae_by_distance
+from template_generator import create_template
+from encryption import TemplateEncryption
 
-image = preprocess("data/sample/finger_01.bmp")
-minutiae = extract_minutiae(image)
-template = generate_template(minutiae)
-encrypted = encrypt_template(template)
-# → stored in SQLite as encrypted BLOB
+skeleton = run("fingerprint.bmp")
+minutiae = extract_minutiae(skeleton)
+minutiae = filter_minutiae_by_distance(minutiae)
+template = create_template(minutiae)
+encrypted = TemplateEncryption().encrypt_dict_template(template.__dict__)
 ```
 
-### Authenticate
+### Matching
 
 ```python
-from modules.matcher import authenticate
+from matcher import FingerprintMatcher
 
-result = authenticate(query_image_path="data/sample/finger_01_query.bmp")
-# → True / False based on Euclidean distance threshold
+matcher = FingerprintMatcher()
+# result = matcher.identify(template)
 ```
 
 ---
 
-## Security & GDPR Compliance
+## Security Notes
 
 | Principle | Implementation |
 |---|---|
-| **Data minimization** | Raw fingerprint images are never stored — only the mathematical template |
-| **Non-invertibility** | Minutiae transformed into distance vectors; original fingerprint cannot be reconstructed |
-| **Encryption at rest** | AES-256 via `cryptography.fernet` before any SQLite write |
-| **Right to erasure** | `DELETE FROM templates WHERE id_user = ?` — full GDPR Article 17 compliance |
-| **Key separation** | (Optional) Encryption keys stored separately from encrypted data |
-| **Fuzzy Vault** | Chaff points added to the vault — template indistinguishable without matching biometric |
+| **Data minimization** | Only derived templates are persisted |
+| **Encryption at rest** | Fernet encrypts the template before database storage |
+| **Key separation** | The key lives in `secure_fingerprint/.keys/` |
+| **Simple matching** | The matcher compares template similarity directly |
 
-> ⚠️ **Note**: This project is for educational purposes. For production biometric systems, additional protections (HSM key storage, secure enclaves, liveness detection) are required.
+> Note: this is an educational demo, not a production biometric system.
 
 ---
 
@@ -201,28 +169,25 @@ result = authenticate(query_image_path="data/sample/finger_01_query.bmp")
 | Component | Technology | Reason |
 |---|---|---|
 | Language | Python 3.9+ | Rich library ecosystem |
-| Image processing | OpenCV, scikit-image | Ready-made binarization, thinning |
-| Numerics | NumPy | Matrix and vector operations |
-| Machine learning | scikit-learn | Normalization, distance computation |
-| Encryption | `cryptography` (Fernet) | AES-256 with simple API |
-| Database | SQLite3 | No server required, single file |
-| Interface | Tkinter / CustomTkinter | Lightweight enrollment UI |
+| Image processing | OpenCV, scikit-image | CLAHE, thresholding, skeletonization |
+| Numerics | NumPy, SciPy | Distance math and KD-tree filtering |
+| Encryption | cryptography (Fernet) | Symmetric template protection |
+| Database | SQLite3 | Local encrypted storage |
+| Interface | PyQt6 | Modern desktop GUI |
 
 ---
 
 ## Roadmap
 
-- [x] Image preprocessing pipeline
-- [x] Minutiae extraction (Crossing Number)
-- [x] Non-invertible template generation
-- [x] AES-256 encrypted template storage
-- [x] Euclidean distance matcher
-- [x] Tkinter enrollment / verification UI
-- [ ] Full Fuzzy Vault with Lagrange interpolation
-- [ ] Revocable biometrics with user salt
-- [ ] ECC-based template protection (Maurya et al. 2025)
-- [ ] Hardware integration (Raspberry Pi + R503 sensor)
-- [ ] Anti-spoofing / liveness detection
+- [x] Fingerprint preprocessing pipeline
+- [x] Minutiae extraction and filtering
+- [x] Template creation and comparison
+- [x] Encrypted SQLite storage
+- [x] PyQt6 landing, register, and sign-in screens
+- [ ] Dashboard after authentication
+- [ ] Export / import of enrolled templates
+- [ ] Liveness detection and sensor integration
+- [ ] Stronger revocation / recovery flow
 
 ---
 
@@ -235,12 +200,5 @@ result = authenticate(query_image_path="data/sample/finger_01_query.bmp")
 
 ---
 
-## License
 
-This project is licensed under the MIT License — see [LICENSE](LICENSE) for details.
 
----
-
-<div align="center">
-Made with focus on security and privacy · Ahmed Ben Sliman
-</div>
