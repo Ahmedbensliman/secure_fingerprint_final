@@ -6,3 +6,4 @@ scikit-image
 PyQt6
 customtkinter
 cryptography
+pymysql

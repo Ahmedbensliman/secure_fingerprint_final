@@ -2,3 +2,7 @@ myenv/
 __pycache__/
 *.pyc
 .env
+# Private keys and generated DB files
+secure_fingerprint/.keys/
+secure_fingerprint/database/*.db
+secure_fingerprint/outputs/*.png

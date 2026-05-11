@@ -169,6 +169,20 @@ class FingerprintMatcher:
         score = compare_templates(probe, enrolled)
         granted = score >= self.threshold
 
+        # Additional safety: ensure the probe does not best-match a different enrolled user.
+        # This prevents a fingerprint already enrolled for user A being used to sign in as user B.
+        numeric_user_id = row.get("user_id")
+        best_other = self.identify(probe)
+        if best_other.granted and best_other.user_id is not None and int(best_other.user_id) != int(numeric_user_id):
+            return AuthResult(
+                granted=False,
+                user_id=user_id,
+                score=round(score, 4),
+                message=(
+                    f"Access denied — probe best matches user '{best_other.user_id}' (score {best_other.score})."
+                ),
+            )
+
         return AuthResult(
             granted=granted,
             user_id=user_id,

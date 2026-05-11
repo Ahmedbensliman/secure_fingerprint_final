@@ -701,11 +701,28 @@ class LoginPage(QWidget):
         root.addWidget(right)
 
     def _pick_image(self) -> None:
+        selected = self._finger_sel.selected()
+        if not selected:
+            self._set_status("Please select a finger first.", error=True)
+            return
+        
+        hand, finger = selected
+        selected_finger = f"{hand}_{finger}"
+        
+        dataset_root = _DATASET_ROOTS.get("Real")
+        if not dataset_root or not dataset_root.exists():
+            QMessageBox.warning(
+                self,
+                "Dataset not found",
+                f"Could not find the dataset folder.\nExpected: {dataset_root}",
+            )
+            return
+
         path, _ = QFileDialog.getOpenFileName(
             self,
-            "Select Fingerprint Image",
-            "",
-            "Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff)",
+            f"Select {selected_finger.replace('_', ' ').title()} image",
+            str(dataset_root),
+            _dataset_filter_for_key(selected_finger),
         )
         if not path:
             return
